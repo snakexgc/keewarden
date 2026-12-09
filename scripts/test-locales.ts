@@ -35,12 +35,9 @@ function findLocaleFiles(dir: string): string[] {
 }
 
 function findAllLocaleFiles(rootDir: string): string[] {
-  return [
-    ...findLocaleFiles(path.join(rootDir, "apps", "browser", "src")),
-    ...findLocaleFiles(path.join(rootDir, "apps", "cli", "src")),
-    ...findLocaleFiles(path.join(rootDir, "apps", "desktop", "src")),
-    ...findLocaleFiles(path.join(rootDir, "apps", "web", "src")),
-  ].map((file) => path.relative(rootDir, file));
+  return findLocaleFiles(path.join(rootDir, "apps", "browser", "src")).map((file) =>
+    path.relative(rootDir, file),
+  );
 }
 
 function readFileContent(file: string): string {

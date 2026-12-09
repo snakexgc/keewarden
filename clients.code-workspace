@@ -5,30 +5,6 @@
       "path": ".",
     },
     {
-      "name": "web vault",
-      "path": "apps/web",
-    },
-    {
-      "name": "web vault (bit)",
-      "path": "bitwarden_license/bit-web",
-    },
-    {
-      "name": "cli",
-      "path": "apps/cli",
-    },
-    {
-      "name": "cli (bit)",
-      "path": "bitwarden_license/bit-cli",
-    },
-    {
-      "name": "desktop",
-      "path": "apps/desktop",
-    },
-    {
-      "name": "desktop (bit)",
-      "path": "bitwarden_license/bit-desktop",
-    },
-    {
       "name": "browser",
       "path": "apps/browser",
     },
@@ -61,16 +37,11 @@
       "sourceMapPathOverrides": {
         "webpack:///./~/*": "${workspaceFolder:root}/node_modules/*",
         "webpack://?:*/*": "${workspaceFolder}/*",
-        "webpack://@bitwarden/cli/*": "${workspaceFolder}/*",
       },
     },
     "jest.disabledWorkspaceFolders": [
       "browser",
-      "cli",
-      "desktop",
       "libs",
-      "web vault",
-      "web vault (bit)",
       "root",
     ],
     "jest.jestCommandLine": "npx jest",
@@ -91,9 +62,6 @@
       "mhutchie.git-graph",
       "donjayamanne.githistory",
       "eamodio.gitlens",
-      "rust-lang.rust-analyzer",
-      "tamasfe.even-better-toml",
-      "vadimcn.vscode-lldb",
       "nrwl.angular-console",
     ],
   },

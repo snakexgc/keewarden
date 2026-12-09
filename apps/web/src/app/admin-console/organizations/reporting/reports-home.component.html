@@ -1,9 +1,0 @@
-@if (homepage$ | async) {
-  <app-header></app-header>
-
-  <p bitTypography="body1">{{ "orgsReportsDescV2" | i18n }}</p>
-
-  <app-report-list [reports]="reports$ | async"></app-report-list>
-}
-
-<router-outlet></router-outlet>

@@ -7,8 +7,33 @@ on:
 permissions: {}
 
 jobs:
+  check-changes:
+    name: Check pull request changes
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: read
+    outputs:
+      cloud-review: ${{ steps.configuration.outputs.enabled }}
+    steps:
+      - name: Check out merge commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check PR diff
+        run: git diff --check HEAD^1 HEAD
+
+      - name: Check Azure configuration
+        id: configuration
+        env:
+          CLOUD_REVIEW_ENABLED: ${{ secrets.AZURE_SUBSCRIPTION_ID != '' && secrets.AZURE_TENANT_ID != '' && secrets.AZURE_CLIENT_ID != '' }}
+        run: echo "enabled=$CLOUD_REVIEW_ENABLED" >> "$GITHUB_OUTPUT"
+
   review:
     name: Review
+    needs: check-changes
+    if: needs.check-changes.outputs.cloud-review == 'true'
     uses: bitwarden/gh-actions/.github/workflows/_review-code.yml@main
     secrets:
       AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}

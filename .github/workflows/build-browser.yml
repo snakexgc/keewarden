@@ -1,6 +1,5 @@
 # This workflow will run in the context of the source of the PR.
 # On a PR from a fork, the workflow will not have access to secrets, and so any parts of the build that require secrets will not run.
-# If additional artifacts are needed for a fork PR, review it and add the "ci:signed-build" label to run "build-browser-target.yml".
 
 name: Build Browser
 
@@ -12,29 +11,27 @@ on:
       - 'cf-pages'
     paths:
       - 'apps/browser/**'
-      - 'libs/**'
-      - '*'
-      - '!*.md'
-      - '!*.txt'
-  push:
-    branches:
-      - 'main'
-      - 'rc'
-      - 'hotfix-rc-browser'
-    paths:
-      - 'apps/browser/**'
+      - 'bitwarden_license/**'
       - 'libs/**'
       - '*'
       - '!*.md'
       - '!*.txt'
       - '.github/workflows/build-browser.yml'
-  workflow_call:
-    inputs:
-      safari_only:
-        description: "Skip all non-Safari builds (Chrome, Firefox, Edge, Opera, source archives). Used by build-desktop.yml."
-        required: false
-        type: boolean
-        default: false
+  push:
+    branches:
+      - 'main'
+      - 'rc'
+      - 'hotfix-rc-browser'
+    tags:
+      - 'browser-v*'
+    paths:
+      - 'apps/browser/**'
+      - 'bitwarden_license/**'
+      - 'libs/**'
+      - '*'
+      - '!*.md'
+      - '!*.txt'
+      - '.github/workflows/build-browser.yml'
   workflow_dispatch:
     inputs:
       sdk_branch:
@@ -54,7 +51,6 @@ jobs:
     name: Setup
     runs-on: ubuntu-22.04
     outputs:
-      repo_url: ${{ steps.gen_vars.outputs.repo_url }}
       adj_build_number: ${{ steps.gen_vars.outputs.adj_build_number }}
       beta_number: ${{ steps.gen_vars.outputs.beta_number }}
       node_version: ${{ steps.retrieve-node-version.outputs.node_version }}
@@ -65,15 +61,12 @@ jobs:
         with:
           ref: ${{  github.event.pull_request.head.sha }}
           persist-credentials: false
-          allow-unsafe-pr-checkout: true
 
       - name: Get Package Version
         id: gen_vars
         run: |
-          repo_url="https://github.com/$GITHUB_REPOSITORY.git"
           adj_build_num=${GITHUB_SHA:0:7}
 
-          echo "repo_url=$repo_url" >> "$GITHUB_OUTPUT"
           echo "adj_build_number=$adj_build_num" >> "$GITHUB_OUTPUT"
 
           # beta-release.json holds the beta ordinal, which is bumped on rc for a
@@ -98,7 +91,7 @@ jobs:
       - name: Check secrets
         id: check-secrets
         run: |
-          has_secrets=${{ secrets.AZURE_CLIENT_ID != '' }}
+          has_secrets=${{ secrets.AZURE_SUBSCRIPTION_ID != '' && secrets.AZURE_TENANT_ID != '' && secrets.AZURE_CLIENT_ID != '' }}
           echo "has_secrets=$has_secrets" >> "$GITHUB_OUTPUT"
 
 
@@ -116,7 +109,6 @@ jobs:
         with:
           ref: ${{  github.event.pull_request.head.sha }}
           persist-credentials: false
-          allow-unsafe-pr-checkout: true
 
       - name: Testing locales - extName length
         run: |
@@ -148,7 +140,6 @@ jobs:
   build-source:
     name: Build browser source - ${{matrix.license_type.readable}}
     runs-on: ubuntu-22.04
-    if: ${{ !inputs.safari_only }}
     needs:
       - setup
       - locales-test
@@ -169,44 +160,18 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-          allow-unsafe-pr-checkout: true
 
       - name: Build sources for reviewers
         env:
           _ARCHIVE_NAME_PREFIX: ${{ matrix.license_type.archive_name_prefix }}
+          INCLUDE_COMMERCIAL: ${{ matrix.license_type.include_bitwarden_license_folder }}
         run: |
-          # Include hidden files in glob copy
-          shopt -s dotglob
-
-          # Remove ".git" directory
-          rm -r .git
-
-          # Copy root level files to source directory
-          mkdir browser-source
-          FILES=$(find . -maxdepth 1 -type f)
-          for FILE in $FILES; do cp "$FILE" browser-source/; done
-
-          # Copy apps/browser to the Browser source directory
-          mkdir -p browser-source/apps/browser
-          cp -r apps/browser/* browser-source/apps/browser
-
-          # Copy bitwarden_license/bit-browser and its bit-common, bit-pam and bit-pam-components dependencies to the Browser source directory
-          if [[ ${{matrix.license_type.include_bitwarden_license_folder}} == "true" ]]; then
-            mkdir -p browser-source/bitwarden_license/bit-browser
-            cp -r bitwarden_license/bit-browser/* browser-source/bitwarden_license/bit-browser
-            mkdir -p browser-source/bitwarden_license/bit-common
-            cp -r bitwarden_license/bit-common/* browser-source/bitwarden_license/bit-common
-            mkdir -p browser-source/bitwarden_license/bit-pam
-            cp -r bitwarden_license/bit-pam/* browser-source/bitwarden_license/bit-pam
-            mkdir -p browser-source/bitwarden_license/bit-pam-components
-            cp -r bitwarden_license/bit-pam-components/* browser-source/bitwarden_license/bit-pam-components
+          paths=(.)
+          if [[ "$INCLUDE_COMMERCIAL" == "false" ]]; then
+            paths+=(':(exclude)bitwarden_license')
           fi
-
-          # Copy libs to Browser source directory
-          mkdir browser-source/libs
-          cp -r libs/* browser-source/libs
-
-          zip -r "${_ARCHIVE_NAME_PREFIX}browser-source.zip" browser-source
+          git archive --format=zip --prefix=browser-source/ \
+            --output="${_ARCHIVE_NAME_PREFIX}browser-source.zip" HEAD -- "${paths[@]}"
 
       - name: Upload browser source
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -219,7 +184,6 @@ jobs:
   build:
     name: Build ${{ matrix.browser.name }} - ${{ matrix.license_type.readable }}
     runs-on: ubuntu-22.04
-    if: ${{ !inputs.safari_only }}
     needs:
       - setup
       - locales-test
@@ -232,7 +196,6 @@ jobs:
         license_type:
           - build_prefix: ""
             artifact_prefix: "oss-"
-            source_archive_name_prefix: "oss-"
             archive_name_prefix: "oss-"
             npm_command_prefix: "dist:"
             npm_package_dev_prefix: "package:dev:"
@@ -240,7 +203,6 @@ jobs:
             type: "oss"
           - build_prefix: "bit-"
             artifact_prefix: "bit-"
-            source_archive_name_prefix: "bit-"
             archive_name_prefix: "bit-"
             npm_command_prefix: "dist:bit:"
             npm_package_dev_prefix: "package:bit:dev:"
@@ -285,7 +247,6 @@ jobs:
         with:
           ref: ${{  github.event.pull_request.head.sha }}
           persist-credentials: false
-          allow-unsafe-pr-checkout: true
 
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -299,17 +260,14 @@ jobs:
           node --version
           npm --version
 
-      - name: Download browser source
+      # The browser Tailwind config scans the licensed browser templates in both builds.
+      - name: Download browser build sources
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{matrix.license_type.source_archive_name_prefix}}browser-source-${{ env._BUILD_NUMBER }}.zip
+          name: bit-browser-source-${{ env._BUILD_NUMBER }}.zip
 
-      - name: Unzip browser source artifact
-        env:
-          _SOURCE_ARCHIVE_NAME_PREFIX: ${{ matrix.license_type.source_archive_name_prefix }}
-        run: |
-          unzip "${_SOURCE_ARCHIVE_NAME_PREFIX}browser-source.zip"
-          rm "${_SOURCE_ARCHIVE_NAME_PREFIX}browser-source.zip"
+      - name: Unzip browser build sources
+        run: unzip bit-browser-source.zip
 
       - name: NPM setup
         run: npm ci
@@ -442,7 +400,6 @@ jobs:
         with:
           ref: ${{  github.event.pull_request.head.sha }}
           persist-credentials: false
-          allow-unsafe-pr-checkout: true
 
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -588,48 +545,35 @@ jobs:
           path: apps/browser/dist/${{matrix.license_type.archive_name_prefix}}dist-safari.zip
           if-no-files-found: error
 
-  crowdin-push:
-    name: Crowdin Push
-    if: github.event_name != 'pull_request_target' && github.ref == 'refs/heads/main'
+  release:
+    name: Publish browser release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/browser-v')
     runs-on: ubuntu-22.04
+    needs:
+      - setup
+      - build
     permissions:
       contents: write
-      pull-requests: write
-      id-token: write
-    needs:
-      - build
-      - build-safari
     steps:
-      - name: Check out repo
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Download production extension artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          persist-credentials: false
+          pattern: oss-dist-*
+          path: artifacts
 
-      - name: Log in to Azure
-        uses: bitwarden/gh-actions/azure-login@main
-        with:
-          subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-          tenant_id: ${{ secrets.AZURE_TENANT_ID }}
-          client_id: ${{ secrets.AZURE_CLIENT_ID }}
-
-      - name: Retrieve secrets
-        id: retrieve-secrets
-        uses: bitwarden/gh-actions/get-keyvault-secrets@main
-        with:
-          keyvault: "gh-clients"
-          secrets: "CROWDIN-API-TOKEN"
-
-      - name: Log out from Azure
-        uses: bitwarden/gh-actions/azure-logout@main
-
-      - name: Upload Sources
-        uses: crowdin/github-action@8868a33591d21088edfc398968173a3b98d51706 # v2.16.2
+      - name: Publish GitHub Release
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CROWDIN_API_TOKEN: ${{ steps.retrieve-secrets.outputs.CROWDIN-API-TOKEN }}
-          CROWDIN_PROJECT_ID: "268134"
-        with:
-          config: apps/browser/crowdin.yml
-          crowdin_branch_name: main
-          upload_sources: true
-          upload_translations: false
+          GH_TOKEN: ${{ github.token }}
+          BUILD_NUMBER: ${{ needs.setup.outputs.adj_build_number }}
+        run: |
+          files=(
+            "artifacts/oss-dist-chrome-MV3-$BUILD_NUMBER.zip/oss-dist-chrome.zip"
+            "artifacts/oss-dist-edge-MV3-$BUILD_NUMBER.zip/oss-dist-edge.zip"
+            "artifacts/oss-dist-firefox-$BUILD_NUMBER.zip/oss-dist-firefox.zip"
+            "artifacts/oss-dist-opera-MV3-$BUILD_NUMBER.zip/oss-dist-opera.zip"
+          )
+          for file in "${files[@]}"; do
+            test -s "$file"
+          done
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes

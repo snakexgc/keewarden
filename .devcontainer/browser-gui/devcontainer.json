@@ -4,7 +4,6 @@
   "service": "bitwarden_clients",
   "workspaceFolder": "/workspace",
   "features": {
-    "ghcr.io/devcontainers/features/rust:1": {},
     "ghcr.io/devcontainers/features/desktop-lite:1": {}
   },
   "customizations": {
@@ -20,11 +19,9 @@
     }
   },
   "postCreateCommand": "bash .devcontainer/common/post-create-command.sh",
-  "forwardPorts": [8080, 8081, 6006, 6080],
+  "forwardPorts": [6006, 6080],
   "portsAttributes": {
     "default": { "onAutoForward": "ignore" },
-    "8080": { "label": "Web Vault", "onAutoForward": "notify" },
-    "8081": { "label": "Web Vault (Self-hosted)", "onAutoForward": "notify" },
     "6006": { "label": "Storybook", "onAutoForward": "notify" },
     "6080": { "label": "Desktop (noVNC)", "onAutoForward": "ignore" }
   }

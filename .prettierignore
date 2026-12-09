@@ -10,16 +10,8 @@ storybook-static
 apps/browser/src/_locales
 apps/browser/src/safari
 
-apps/desktop/src/locales
-apps/desktop/dist-safari
-apps/desktop/desktop_native
 
-apps/cli/src/locales
-apps/cli/.github
 
-apps/web/.github
-apps/web/src/404/bootstrap.min.css
-apps/web/src/locales
 
 libs/.github
 
