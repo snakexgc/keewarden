@@ -1,3 +1,5 @@
+const path = require("path");
+
 /**
  * Transform the manifest template into a browser specific manifest.
  *
@@ -98,6 +100,42 @@ function transformPrefixes(manifest, browser) {
   return transformObject(manifest);
 }
 
+function brandLocale(content, filename) {
+  if (path.basename(filename) !== "messages.json") {
+    return content;
+  }
+  const messages = JSON.parse(content.toString());
+  const names = {
+    appName: "KeeWarden",
+    extName: "KeeWarden",
+    extNameBeta: "KeeWarden Beta",
+  };
+  for (const [key, message] of Object.entries(names)) {
+    if (messages[key]) {
+      messages[key].message = message;
+    }
+  }
+  for (const key of [
+    "appLogoLabel",
+    "welcomeToBitwarden",
+    "newToBitwarden",
+    "defaultPasswordManagerCalloutDesc",
+    "defaultPasswordManagerPromptTitle",
+    "defaultPasswordManagerPromptTitleV2",
+    "defaultPasswordManagerPromptStep2AfterAllow",
+    "defaultPasswordManagerSuccessToast",
+    "notificationLoginSaveConfirmation",
+    "notificationLoginUpdatedConfirmation",
+    "notificationUnlockDesc",
+  ]) {
+    if (messages[key]) {
+      messages[key].message = messages[key].message.replace(/Bitwarden/gi, "KeeWarden");
+    }
+  }
+  return JSON.stringify(messages);
+}
+
 module.exports = {
   transform,
+  brandLocale,
 };

@@ -2464,7 +2464,7 @@ describe("AutofillService", () => {
           options.canAccessTotp = false; // Disable TOTP for these tests
         });
 
-        it("includes all password fields from the same form when updating current password", async () => {
+        it("fills the current password without copying it to other password fields", async () => {
           const currentPasswordField = createAutofillFieldMock({
             opid: "current-password",
             type: "password",
@@ -2494,11 +2494,11 @@ describe("AutofillService", () => {
           );
 
           expect(filledFields[currentPasswordField.opid]).toBeDefined();
-          expect(filledFields[newPasswordField.opid]).toBeDefined();
-          expect(filledFields[confirmPasswordField.opid]).toBeDefined();
+          expect(filledFields[newPasswordField.opid]).toBeUndefined();
+          expect(filledFields[confirmPasswordField.opid]).toBeUndefined();
         });
 
-        it("includes all password fields from the same form without TOTP", async () => {
+        it("leaves the new password blank when updating the current password without TOTP", async () => {
           const currentPasswordField = createAutofillFieldMock({
             opid: "current-password",
             type: "password",
@@ -2522,7 +2522,7 @@ describe("AutofillService", () => {
           );
 
           expect(filledFields[currentPasswordField.opid]).toBeDefined();
-          expect(filledFields[newPasswordField.opid]).toBeDefined();
+          expect(filledFields[newPasswordField.opid]).toBeUndefined();
         });
 
         it("does not include password fields from different forms during password update", async () => {

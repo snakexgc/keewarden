@@ -65,6 +65,11 @@ import {
   identityQualifiers,
   targetedFormCategoryFillTypes,
 } from "./autofill-constants";
+import {
+  getKeePasswordRole,
+  getKeeSubmittedPasswords,
+  hasKeeUsernameLocator,
+} from "./kee-form-detection";
 
 export class AutofillOverlayContentService implements AutofillOverlayContentServiceInterface {
   pageDetailsUpdateRequired = false;
@@ -712,14 +717,43 @@ export class AutofillOverlayContentService implements AutofillOverlayContentServ
       return;
     }
 
-    this.handleFormFieldSubmitEvent();
+    this.handleFormFieldSubmitEvent(event);
   };
 
   /**
    * Handles the repositioning of the autofill overlay when the form is submitted.
    */
-  private handleFormFieldSubmitEvent = () => {
-    void this.sendExtensionMessage("formFieldSubmitted", this.getFormFieldData());
+  private handleFormFieldSubmitEvent = (event: Event) => {
+    const target = event.composedPath()[0];
+    const form = target instanceof HTMLFormElement ? target : null;
+    const submitter = target instanceof HTMLElement ? target : null;
+    const fields = [...this.formFieldElements].flatMap(([element, field]) => {
+      if (!elementIsFillableFormField(element) || element.disabled) {
+        return [];
+      }
+      const belongsToSubmission = form
+        ? element.form === form
+        : (submitter instanceof HTMLButtonElement || submitter instanceof HTMLInputElement) &&
+            submitter.form
+          ? element.form === submitter.form
+          : this.fieldsWithSubmitElements.get(element) === submitter;
+      return belongsToSubmission ? [{ ...field, value: element.value }] : [];
+    });
+    const data = this.getFormFieldData();
+    if (fields.length) {
+      const passwords = fields.filter(
+        (field) => field.type === "password" || getKeePasswordRole(field),
+      );
+      const usernameFields = fields.filter(
+        this.inlineMenuFieldQualificationService.isUsernameField,
+      );
+      const username = usernameFields.find(hasKeeUsernameLocator) ?? usernameFields[0];
+      const qualified = getKeeSubmittedPasswords(passwords);
+      data.username = username?.value ?? "";
+      data.password = qualified?.password ?? passwords.find((field) => field.value)?.value ?? "";
+      data.newPassword = qualified?.newPassword ?? "";
+    }
+    void this.sendExtensionMessage("formFieldSubmitted", data);
   };
 
   /**

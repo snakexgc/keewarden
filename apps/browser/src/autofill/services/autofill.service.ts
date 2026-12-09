@@ -80,6 +80,7 @@ import {
   IdentityAutoFillConstants,
   SshKeyAutoFillConstants,
 } from "./autofill-constants";
+import { getKeePasswordRole, hasKeeUsernameLocator } from "./kee-form-detection";
 
 /**
  * A Login cipher stores a single `login.username` that represents whatever the
@@ -1021,12 +1022,13 @@ export default class AutofillService implements AutofillServiceInterface {
 
     fillScript.untrustedIframe = await this.inUntrustedIframe(pageDetails.url, options);
 
+    const isGeneration = options.inlineMenuFillType === InlineMenuFillTypes.PasswordGeneration;
     const passwordFields = AutofillService.loadPasswordFields(
       pageDetails,
       false,
       false,
       options.onlyEmptyFields,
-      options.fillNewPassword,
+      options.fillNewPassword && isGeneration,
       options.inlineMenuFillType,
     );
 
@@ -1136,9 +1138,19 @@ export default class AutofillService implements AutofillServiceInterface {
     const pageHasNoFormMetadata =
       pageDetails.forms == null || Object.keys(pageDetails.forms).length === 0;
 
+    const filledPasswordForms = new Set<string>();
     prioritizedPasswordFields.forEach((passField) => {
       if (focusedField && !passwordMatchesFocused(passField)) {
         return;
+      }
+      if (!isGeneration && passField.form != null) {
+        if (
+          filledPasswordForms.has(passField.form) ||
+          (focusedFieldIsPassword && passField.opid !== focusedField?.opid)
+        ) {
+          return;
+        }
+        filledPasswordForms.add(passField.form);
       }
 
       pf = passField;
@@ -2767,7 +2779,7 @@ export default class AutofillService implements AutofillServiceInterface {
   private static collectExcludedPasswordFieldIds(pageDetails: AutofillPageDetails): Set<string> {
     const passwordFieldsByForm = new Map<string | null, AutofillField[]>();
     for (const field of pageDetails.fields) {
-      if (field.type !== "password" || field.disabled) {
+      if (field.type !== "password" || field.disabled || field.readonly || !field.viewable) {
         continue;
       }
       const formKey = field.form ?? null;
@@ -2779,11 +2791,7 @@ export default class AutofillService implements AutofillServiceInterface {
       }
     }
 
-    const isCurrentPassword = (f: AutofillField) =>
-      AutofillService.autoCompleteTypeIncludesToken(
-        f.autoCompleteType,
-        AutoFillConstants.AutocompleteCurrentPassword,
-      );
+    const isCurrentPassword = (field: AutofillField) => getKeePasswordRole(field) === "current";
 
     const excluded = new Set<string>();
     for (const [, passwordFields] of passwordFieldsByForm) {
@@ -2819,8 +2827,9 @@ export default class AutofillService implements AutofillServiceInterface {
   ) {
     const arr: AutofillField[] = [];
 
+    const isPasswordGeneration = inlineMenuFillType === InlineMenuFillTypes.PasswordGeneration;
     const excludedPasswordFieldOpids =
-      fillNewPassword && inlineMenuFillType === InlineMenuFillTypes.PasswordGeneration
+      fillNewPassword && isPasswordGeneration
         ? new Set<string>()
         : AutofillService.collectExcludedPasswordFieldIds(pageDetails);
 
@@ -2882,17 +2891,15 @@ export default class AutofillService implements AutofillServiceInterface {
         return false;
       };
 
+      const passwordRole = getKeePasswordRole(f);
+      const isNewPassword = passwordRole === "new" || passwordRole === "confirmation";
       if (
         !f.disabled &&
         (canBeReadOnly || !f.readonly) &&
         (isPassword || isLikePassword()) &&
         (canBeHidden || f.viewable) &&
         (!mustBeEmpty || f.value == null || f.value.trim() === "") &&
-        (fillNewPassword ||
-          !AutofillService.autoCompleteTypeIncludesToken(
-            f.autoCompleteType,
-            AutoFillConstants.AutocompleteNewPassword,
-          )) &&
+        (fillNewPassword || !isNewPassword) &&
         !excludedPasswordFieldOpids.has(f.opid)
       ) {
         arr.push(f);
@@ -2954,6 +2961,7 @@ export default class AutofillService implements AutofillServiceInterface {
   ): AutofillField | null {
     let sameFormCandidate: AutofillField | null = null;
     let bestCandidate: AutofillField | null = null;
+    let keeUsernameCandidate: AutofillField | null = null;
 
     const fieldsPrecedingPassword = pageDetails.fields.filter(
       (f) => f.elementNumber < passwordField.elementNumber,
@@ -2998,9 +3006,11 @@ export default class AutofillService implements AutofillServiceInterface {
 
       if (isInSameForm) {
         sameFormCandidate = field;
-        // A same-form field explicitly named for username is the best possible match
-        if (includesUsernameKeyword) {
+        if (AutofillService.autoCompleteTypeIncludesToken(field.autoCompleteType, "username")) {
           return field;
+        }
+        if (includesUsernameKeyword || hasKeeUsernameLocator(field)) {
+          keeUsernameCandidate ??= field;
         }
       } else {
         bestCandidate = field;
@@ -3008,7 +3018,7 @@ export default class AutofillService implements AutofillServiceInterface {
     }
 
     // Prefer a same-form candidate, fall back to any matching field
-    return sameFormCandidate || bestCandidate;
+    return keeUsernameCandidate ?? sameFormCandidate ?? bestCandidate;
   }
 
   /**

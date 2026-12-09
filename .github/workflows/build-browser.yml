@@ -273,6 +273,13 @@ jobs:
         run: npm ci
         working-directory: browser-source/
 
+      - name: Check dialog title localization
+        if: ${{ matrix.browser.name == 'chrome' && matrix.license_type.type == 'oss' }}
+        run: >-
+          npm exec -- eslint --quiet
+          'apps/browser/src/**/*.html' 'libs/angular/src/auth/**/*.html' 'libs/auth/src/**/*.html'
+        working-directory: browser-source/
+
       - name: Remove commercial packages
         if: ${{ matrix.license_type.type == 'oss' }}
         run: rm -rf node_modules/@bitwarden/commercial-sdk-internal

@@ -210,7 +210,11 @@ module.exports.buildConfig = function buildConfig(params) {
           transform: manifest.transform(browser),
         },
         { from: path.resolve(__dirname, "src/managed_schema.json"), to: "managed_schema.json" },
-        { from: path.resolve(__dirname, "src/_locales"), to: "_locales" },
+        {
+          from: path.resolve(__dirname, "src/_locales"),
+          to: "_locales",
+          transform: manifest.brandLocale,
+        },
         // For beta builds (CHANNEL=beta), *_beta.png variants overwrite their default
         // siblings so the manifest/action/runtime icon paths resolve to beta icons
         // without any manifest or code changes. Non-beta builds filter *_beta.png

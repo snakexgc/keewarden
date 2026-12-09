@@ -1713,9 +1713,7 @@ export class CipherService implements CipherServiceAbstraction {
         const autofillOnPageLoadDefault = await this.getAutofillOnPageLoadDefault();
 
         ciphers = ciphers.filter(
-          (cipher) =>
-            cipher.login.autofillOnPageLoad ||
-            (cipher.login.autofillOnPageLoad == null && autofillOnPageLoadDefault !== false),
+          (cipher) => cipher.login?.autofillOnPageLoad ?? autofillOnPageLoadDefault !== false,
         );
         if (ciphers.length === 0) {
           return null;
@@ -1728,6 +1726,10 @@ export class CipherService implements CipherServiceAbstraction {
     if (lastLaunched) {
       return this.sortedCiphersCache.getLastLaunched(cacheKey);
     } else if (lastUsed) {
+      // Kee asks the user to choose when more than one eligible login matches the page.
+      if (autofillOnPageLoad) {
+        return this.sortedCiphersCache.getOnly(cacheKey);
+      }
       return this.sortedCiphersCache.getLastUsed(cacheKey);
     } else {
       return this.sortedCiphersCache.getNext(cacheKey);

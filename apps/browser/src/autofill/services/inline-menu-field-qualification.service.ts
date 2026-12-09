@@ -22,6 +22,7 @@ import {
   SubmitLoginButtonNames,
 } from "./autofill-constants";
 import AutofillService from "./autofill.service";
+import { getKeePasswordRole } from "./kee-form-detection";
 
 export class InlineMenuFieldQualificationService implements InlineMenuFieldQualificationServiceInterface {
   private searchFieldNamesSet = new Set(AutoFillConstants.SearchFieldNames);
@@ -1034,6 +1035,10 @@ export class InlineMenuFieldQualificationService implements InlineMenuFieldQuali
    * @param field - The field to validate
    */
   isCurrentPasswordField = (field: AutofillField): boolean => {
+    const role = getKeePasswordRole(field);
+    if (role) {
+      return role === "current" && this.isPasswordField(field);
+    }
     if (
       this.fieldContainsAutocompleteValues(field, this.newPasswordAutoCompleteValue) ||
       fieldContainsKeyword(field, AutoFillConstants.AccountCreationFieldKeywords)
@@ -1050,6 +1055,9 @@ export class InlineMenuFieldQualificationService implements InlineMenuFieldQuali
    * @param field - The field to validate
    */
   isUpdateCurrentPasswordField = (field: AutofillField): boolean => {
+    if (getKeePasswordRole(field) === "current") {
+      return this.isPasswordField(field);
+    }
     if (this.fieldContainsAutocompleteValues(field, this.newPasswordAutoCompleteValue)) {
       return false;
     }
@@ -1066,6 +1074,10 @@ export class InlineMenuFieldQualificationService implements InlineMenuFieldQuali
    * @param field - The field to validate
    */
   isNewPasswordField = (field: AutofillField): boolean => {
+    const role = getKeePasswordRole(field);
+    if (role) {
+      return role !== "current" && this.isPasswordField(field);
+    }
     if (this.fieldContainsAutocompleteValues(field, this.currentPasswordAutocompleteValue)) {
       return false;
     }

@@ -282,6 +282,17 @@ export default tseslint.config(
     },
   },
 
+  {
+    files: [
+      "apps/browser/src/**/*.html",
+      "libs/angular/src/auth/**/*.html",
+      "libs/auth/src/**/*.html",
+    ],
+    rules: {
+      "@bitwarden/components/no-literal-dialog-title": "error",
+    },
+  },
+
   // Global quirks
   {
     files: ["apps/browser/src/**/*.ts", "libs/**/*.ts"],

@@ -2026,6 +2026,24 @@ describe("Cipher Service", () => {
 
       expect(result.localData).toEqual(freshLocalData);
     });
+
+    it("leaves multiple site matches to the user and still allows manual selection", async () => {
+      const first = new CipherView();
+      first.id = "first" as CipherId;
+      first.login.username = "first";
+      const second = new CipherView();
+      second.id = "second" as CipherId;
+      second.login.username = "second";
+      jest.spyOn(cipherService, "getAllDecryptedForUrl").mockResolvedValue([first, second]);
+      jest.spyOn(cipherService, "localData$").mockReturnValue(of({}));
+
+      await expect(
+        cipherService.getLastUsedForUrl("https://example.com", userId, true),
+      ).resolves.toBeNull();
+      await expect(
+        cipherService.getNextCipherForUrl("https://example.com", userId),
+      ).resolves.toBeDefined();
+    });
   });
 
   describe("saveCollectionsWithServerAdmin()", () => {

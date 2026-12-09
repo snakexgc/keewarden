@@ -25,6 +25,11 @@ export class SortedCiphersCache {
     return this.isCached(url) ? this.sortedCiphersByUrl.get(url).getLastUsed() : null;
   }
 
+  getOnly(url: string): CipherView | null {
+    this.resetTimer(url);
+    return this.sortedCiphersByUrl.get(url)?.getOnly() ?? null;
+  }
+
   getLastLaunched(url: string) {
     return this.isCached(url) ? this.sortedCiphersByUrl.get(url).getLastLaunched() : null;
   }
@@ -65,6 +70,11 @@ class Ciphers {
   getLastUsed() {
     this.lastUsedIndex = Math.max(this.lastUsedIndex, 0);
     return this.ciphers[this.lastUsedIndex];
+  }
+
+  getOnly(): CipherView | null {
+    const credentials = this.ciphers.filter(({ login }) => login?.username || login?.password);
+    return credentials.length === 1 ? credentials[0] : null;
   }
 
   getLastLaunched() {
