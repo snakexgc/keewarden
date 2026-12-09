@@ -1,4 +1,4 @@
-name: Code Review
+name: KeeWarden Code Review
 
 on:
   pull_request:

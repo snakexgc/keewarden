@@ -1,7 +1,7 @@
 # This workflow will run in the context of the source of the PR.
 # On a PR from a fork, the workflow will not have access to secrets, and so any parts of the build that require secrets will not run.
 
-name: Build Browser
+name: KeeWarden Build Browser
 
 on:
   pull_request:
@@ -15,7 +15,7 @@ on:
       - '*'
       - '!*.md'
       - '!*.txt'
-      - '.github/workflows/build-browser.yml'
+      - '.github/workflows/keewarden-build-browser.yml'
   push:
     branches:
       - 'master'
@@ -28,7 +28,7 @@ on:
       - '*'
       - '!*.md'
       - '!*.txt'
-      - '.github/workflows/build-browser.yml'
+      - '.github/workflows/keewarden-build-browser.yml'
   workflow_dispatch:
     inputs:
       sdk_branch:
